@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application structure
+- Keep AVA Records on the scaffolded TanStack Start and its file-based routing; the framework and routing conventions are fixed for this project.

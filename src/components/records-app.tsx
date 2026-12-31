@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   Activity,
   Archive,
@@ -281,12 +281,13 @@ function NotConnectedButton({ children, className }: { children: ReactNode; clas
 }
 
 export function RecordsApp() {
-  const search = Route.useSearch();
+  const search = useSearch({ from: "/" });
   const navigate = useNavigate({ from: "/" });
   const view = (search.view && Object.hasOwn(PAGE_TITLES, search.view) ? search.view : "dashboard") as View;
   const q = search.q ?? "";
   const [students, setStudents] = useState<StudentRecord[]>(SAMPLE_STUDENTS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [exitStudentId, setExitStudentId] = useState<string | null>(null);
   const [admissionOpen, setAdmissionOpen] = useState(false);
   const [editingAdmissionId, setEditingAdmissionId] = useState<string | null>(null);
   const [legacy, setLegacy] = useState(false);
@@ -296,7 +297,14 @@ export function RecordsApp() {
   const [exitOpen, setExitOpen] = useState(false);
   const [exitDraft, setExitDraft] = useState<ExitDraft>({ type: "Graduated", date: "", entranceNumber: "", entranceScore: "", notes: "" });
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [filterValues, setFilterValues] = useState({ gender: "all", yearFrom: "", yearTo: "", exitType: "all", eligibility: "all", entrance: "all" });
+  const filterValues = {
+    gender: search.gender ?? "all",
+    yearFrom: search.yearFrom ?? "",
+    yearTo: search.yearTo ?? "",
+    exitType: search.exitType ?? "all",
+    eligibility: search.eligibility ?? "all",
+    entrance: search.entrance ?? "all",
+  };
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [settings, setSettings] = useState({ schoolName: "AVA School", address: "18 Olowu Street, Ikeja, Lagos", motto: "Learning with purpose", signatory: "Mrs. Adaeze Okoro", title: "Head of School", backupFolder: "D:\\AVA Records\\Backups", retention: "30" });
   const importRef = useRef<HTMLInputElement>(null);
@@ -321,7 +329,7 @@ export function RecordsApp() {
     const sort = search.sort ?? "newest";
     rows = [...rows].sort((a, b) => sort === "name" ? fullName(a).localeCompare(fullName(b)) : sort === "year" ? (b.admissionYear ?? 0) - (a.admissionYear ?? 0) : b.createdAt.localeCompare(a.createdAt));
     return rows;
-  }, [students, q, search.filter, search.sort, filterValues]);
+  }, [students, q, search.filter, search.sort, filterValues.gender, filterValues.yearFrom, filterValues.yearTo, filterValues.exitType, filterValues.eligibility, filterValues.entrance]);
 
   const pageSize = [25, 50, 100].includes(search.pageSize ?? 25) ? search.pageSize ?? 25 : 25;
   const page = Math.max(1, search.page ?? 1);
@@ -340,9 +348,25 @@ export function RecordsApp() {
     void navigate({ to: "/", search: (prev) => ({ ...prev, ...next }) });
   }
 
+  function setFilterValues(value: typeof filterValues) {
+    void navigate({
+      to: "/",
+      search: (prev) => ({
+        ...prev,
+        gender: value.gender === "all" ? undefined : value.gender,
+        yearFrom: value.yearFrom || undefined,
+        yearTo: value.yearTo || undefined,
+        exitType: value.exitType === "all" ? undefined : value.exitType,
+        eligibility: value.eligibility === "all" ? undefined : value.eligibility,
+        entrance: value.entrance === "all" ? undefined : value.entrance,
+        page: 1,
+      }),
+    });
+  }
+
   function openAdmission(student?: StudentRecord) {
     setEditingAdmissionId(student?.id ?? null);
-    setLegacy(student?.admissionYear == null);
+    setLegacy(student ? student.admissionYear == null : false);
     setDraft(student ? {
       surname: student.surname, firstName: student.firstName, otherNames: student.otherNames ?? "", dateOfBirth: student.dateOfBirth ?? "",
       gender: student.gender ?? "", guardian: student.guardian ?? "", phone1: student.phone1 ?? "", phone2: student.phone2 ?? "",
@@ -409,7 +433,8 @@ export function RecordsApp() {
   }
 
   function openExit(student: StudentRecord) {
-    setSelectedId(student.id);
+    setExitStudentId(student.id);
+    setSelectedId(null);
     setExitDraft({
       type: student.exit?.type ?? "Graduated", date: student.exit?.date ?? "", entranceNumber: student.exit?.entranceNumber ?? "",
       entranceScore: student.exit?.entranceScore == null ? "" : String(student.exit.entranceScore), notes: student.exit?.notes ?? "",
@@ -419,7 +444,7 @@ export function RecordsApp() {
 
   function saveExit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const student = students.find((item) => item.id === selectedId);
+    const student = students.find((item) => item.id === exitStudentId);
     if (!student) return;
     const score = exitDraft.entranceScore.trim() ? Number(exitDraft.entranceScore) : null;
     if (exitDraft.type === "Graduated" && !exitDraft.date) { toast.error("Add an exit date for a graduated student."); return; }
@@ -428,6 +453,7 @@ export function RecordsApp() {
     const exit = { type: exitDraft.type, date: exitDraft.date || null, entranceNumber: exitDraft.entranceNumber.trim() || null, entranceScore: score, notes: exitDraft.notes.trim() || null };
     setStudents((current) => current.map((item) => item.id === student.id ? { ...item, exit } : item));
     setExitOpen(false);
+    setExitStudentId(null);
     toast.success("Exit record updated in this preview", { description: "No permanent school record was changed." });
   }
 
@@ -476,7 +502,7 @@ export function RecordsApp() {
         {view === "records" ? <RecordsPage
           students={visibleStudents} filteredCount={filteredStudents.length} page={page} pageCount={pageCount} pageSize={pageSize} query={q}
           filter={search.filter ?? "all"} sort={search.sort ?? "newest"} filtersOpen={filtersOpen} setFiltersOpen={setFiltersOpen}
-          filterValues={filterValues} setFilterValues={setFilterValues} onOpen={setSelectedIdFromStudent(setSelectedId)} onPage={(next) => updateSearch({ page: next })}
+          filterValues={filterValues} setFilterValues={setFilterValues} onSearch={setSearchQuery} onOpen={setSelectedIdFromStudent(setSelectedId)} onPage={(next) => updateSearch({ page: next })}
           onPageSize={(size) => updateSearch({ pageSize: size, page: 1 })} onFilter={(filter) => updateSearch({ filter: filter === "all" ? undefined : filter, page: 1 })}
           onSort={(sort) => updateSearch({ sort, page: 1 })} onNew={() => openAdmission()}
         /> : null}
@@ -491,8 +517,8 @@ export function RecordsApp() {
     </div>
 
     <AdmissionDialog open={admissionOpen} onOpenChange={setAdmissionOpen} draft={draft} setDraftField={setDraftField} legacy={legacy} setLegacy={setLegacy} errors={formErrors} onSubmit={saveAdmission} editing={Boolean(editingAdmissionId)} onCancel={() => setAdmissionOpen(false)} />
-    <StudentDialog student={selectedStudent} onOpenChange={(open) => { if (!open) setSelectedId(null); }} onEdit={openAdmission} onExit={openExit} onGenerate={tryGenerateTestimonial} />
-    <ExitDialog open={exitOpen} onOpenChange={setExitOpen} student={students.find((student) => student.id === selectedId) ?? null} draft={exitDraft} setDraft={setExitDraft} onSubmit={saveExit} />
+    <StudentDialog student={selectedStudent} onOpenChange={(open) => { if (!open) setSelectedId(null); }} onEdit={(student) => { setSelectedId(null); openAdmission(student); }} onExit={openExit} onGenerate={tryGenerateTestimonial} />
+    <ExitDialog open={exitOpen} onOpenChange={(open) => { setExitOpen(open); if (!open) setExitStudentId(null); }} student={students.find((student) => student.id === exitStudentId) ?? null} draft={exitDraft} setDraft={setExitDraft} onSubmit={saveExit} />
   </div>;
 }
 
@@ -558,13 +584,14 @@ function Dashboard({
 }
 
 function RecordsPage({
-  students, filteredCount, page, pageCount, pageSize, query, filter, sort, filtersOpen, setFiltersOpen, filterValues, setFilterValues,
+  students, filteredCount, page, pageCount, pageSize, query, filter, sort, filtersOpen, setFiltersOpen, filterValues, setFilterValues, onSearch,
   onOpen, onPage, onPageSize, onFilter, onSort, onNew,
 }: {
   students: StudentRecord[]; filteredCount: number; page: number; pageCount: number; pageSize: number; query: string; filter: string; sort: string;
   filtersOpen: boolean; setFiltersOpen: (open: boolean) => void;
   filterValues: { gender: string; yearFrom: string; yearTo: string; exitType: string; eligibility: string; entrance: string };
   setFilterValues: (value: { gender: string; yearFrom: string; yearTo: string; exitType: string; eligibility: string; entrance: string }) => void;
+  onSearch: (query: string) => void;
   onOpen: (student: StudentRecord) => void; onPage: (page: number) => void; onPageSize: (size: number) => void;
   onFilter: (filter: string) => void; onSort: (sort: string) => void; onNew: () => void;
 }) {
@@ -575,14 +602,14 @@ function RecordsPage({
     filterValues.exitType !== "all" ? { label: `Exit: ${filterValues.exitType}`, clear: () => setFilterValues({ ...filterValues, exitType: "all" }) } : null,
     filterValues.eligibility !== "all" ? { label: `Testimonial: ${filterValues.eligibility}`, clear: () => setFilterValues({ ...filterValues, eligibility: "all" }) } : null,
     filterValues.entrance !== "all" ? { label: `Entrance detail: ${filterValues.entrance}`, clear: () => setFilterValues({ ...filterValues, entrance: "all" }) } : null,
-    query ? { label: `Search: ${query}`, clear: () => { const input = document.querySelector<HTMLInputElement>(".directory-search input"); if (input) { const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value"); descriptor?.set?.call(input, ""); input.dispatchEvent(new Event("input", { bubbles: true })); } } } : null,
+    query ? { label: `Search: ${query}`, clear: () => onSearch("") } : null,
   ].filter((item): item is { label: string; clear: () => void } => item != null);
   return <>
     <PageHeading page={PAGE_TITLES.records} actions={<><Button variant="outline" className="button-soft" onClick={() => toast.info("Filtered Excel export is not connected.", { description: "No file was created or downloaded." })}><Download size={15} />Export results</Button><Button className="button-main" onClick={onNew}><Plus size={16} />New admission</Button></>} />
     <div className="directory-toolbar"><div className="filter-tabs" role="group" aria-label="Quick record filters">
       {[{ value: "all", label: "All students" }, { value: "active", label: "Active" }, { value: "graduates", label: "Graduates" }, { value: "eligible", label: "Testimonial eligible" }].map((item) => <button key={item.value} className="filter-tab" aria-pressed={filter === item.value} onClick={() => onFilter(item.value)}>{item.label}</button>)}
     </div><span className="preview-indicator"><UsersRound size={12} />{filteredCount} results</span></div>
-    <div className="directory-search-row"><label className="directory-search"><span className="sr-only">Search across student details</span><Search size={15} /><Input value={query} onChange={(event) => { const searchInput = document.querySelector<HTMLInputElement>(".global-search input"); if (searchInput) { const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set; setter?.call(searchInput, event.target.value); searchInput.dispatchEvent(new Event("input", { bubbles: true })); } }} placeholder="Search name, AD_ID, guardian, phone, school…" aria-label="Search across student details" /></label>
+    <div className="directory-search-row"><label className="directory-search"><span className="sr-only">Search across student details</span><Search size={15} /><Input value={query} onChange={(event) => onSearch(event.target.value)} placeholder="Search name, AD_ID, guardian, phone, school…" aria-label="Search across student details" /></label>
       <Button variant="outline" className="button-soft" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal size={14} />Filters{chips.length ? <Badge variant="secondary" className="ml-0.5 h-5 min-w-5 justify-center rounded-full px-1 text-[9px]">{chips.length}</Badge> : null}</Button>
       <Select value={sort} onValueChange={onSort}><SelectTrigger aria-label="Sort student records" className="w-[145px] bg-card text-[10px]"><ArrowDownUp size={13} /><SelectValue /></SelectTrigger><SelectContent><SelectItem value="newest">Recently added</SelectItem><SelectItem value="name">Student name</SelectItem><SelectItem value="year">Admission year</SelectItem></SelectContent></Select>
     </div>

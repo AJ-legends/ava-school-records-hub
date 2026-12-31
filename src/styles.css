@@ -127,6 +127,7 @@ button { cursor: pointer; }
   background: var(--sidebar); color: var(--sidebar-foreground); position: sticky; top: 0; height: 100vh;
 }
 .brand-lockup { display: flex; align-items: center; gap: 12px; padding: 2px 8px 30px; }
+.brand-copy, .brand-name, .brand-caption { display: block; }
 .brand-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border-radius: 14px; color: var(--sidebar-primary-foreground); background: var(--sidebar-primary); }
 .brand-name { font-family: var(--font-display); font-size: 19px; line-height: 1.1; letter-spacing: -0.035em; }
 .brand-caption { margin-top: 5px; color: color-mix(in oklch, var(--sidebar-foreground) 62%, transparent); font-size: 9px; font-weight: 700; letter-spacing: 0.16em; }
@@ -144,6 +145,7 @@ button { cursor: pointer; }
 .workspace-copy { margin-top: 8px; color: color-mix(in oklch, var(--sidebar-foreground) 62%, transparent); font-size: 10px; line-height: 1.55; }
 .sidebar-footer { display: flex; align-items: center; gap: 10px; padding: 13px 9px 0; border-top: 1px solid var(--sidebar-border); }
 .officer-avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in oklch, var(--sidebar-primary) 23%, transparent); color: var(--sidebar-primary); font-size: 11px; font-weight: 700; }
+.officer-copy { display: block; }
 .officer-name { color: var(--sidebar-foreground); font-size: 11px; font-weight: 650; }
 .officer-role { margin-top: 3px; color: color-mix(in oklch, var(--sidebar-foreground) 54%, transparent); font-size: 10px; }
 
@@ -232,6 +234,7 @@ button { cursor: pointer; }
 .quick-action:hover { border-color: color-mix(in oklch, var(--primary) 40%, var(--border)); background: var(--secondary); }
 .quick-action-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border-radius: 9px; background: var(--secondary); color: var(--primary); }
 .quick-action-copy { min-width: 0; flex: 1; }
+.quick-action-copy, .quick-action-title, .quick-action-note { display: block; }
 .quick-action-title { font-size: 10px; font-weight: 700; }
 .quick-action-note { margin-top: 3px; color: var(--muted-foreground); font-size: 9px; }
 
